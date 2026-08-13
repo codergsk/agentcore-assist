@@ -92,13 +92,21 @@ class AgentMemorySystem:
         query: str,
         memory_type: MemoryType | None = None,
         limit: int = 5,
+        tags: list[str] | None = None,
     ) -> list[MemoryItem]:
         """
         Simple substring search.  In production this would be a vector search.
+
+        If `tags` is provided, only memories containing ALL specified tags are
+        returned (AND logic).
         """
         q = query.lower()
 
         def match(m: MemoryItem) -> bool:
+            if tags:
+                item_tags_lower = [t.lower() for t in m.tags]
+                if not all(tag.lower() in item_tags_lower for tag in tags):
+                    return False
             return q in str(m.content).lower() or any(q in t.lower() for t in m.tags)
 
         stores = (
