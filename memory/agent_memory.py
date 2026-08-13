@@ -7,6 +7,8 @@ Provides:
   - reflect()       trigger consolidation + pruning
   - forget_cycle()  run the active forgetting strategy
   - snapshot()      full stats across all tiers
+  - to_dict()       serialize all memory contents for persistence
+  - from_dict()     reconstruct the system from a serialized dict
 """
 from __future__ import annotations
 
@@ -164,3 +166,34 @@ class AgentMemorySystem:
             "episodic": self.episodic.stats(),
             "semantic": self.semantic.stats(),
         }
+
+    # ------------------------------------------------------------------
+    # Serialization / Persistence
+    # ------------------------------------------------------------------
+
+    def to_dict(self) -> dict:
+        """Serialize all memory contents to a JSON-compatible dict."""
+        return {
+            "working": [item.to_dict() for item in self.working.all_items()],
+            "episodic": [item.to_dict() for item in self.episodic.all_items()],
+            "semantic": [item.to_dict() for item in self.semantic.all_items()],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> AgentMemorySystem:
+        """Reconstruct an AgentMemorySystem from a dict produced by to_dict()."""
+        system = cls(
+            working_capacity=max(len(data.get("working", [])), 10),
+            episodic_capacity=max(len(data.get("episodic", [])), 200),
+            semantic_capacity=max(len(data.get("semantic", [])), 500),
+        )
+        for item_data in data.get("working", []):
+            item = MemoryItem.from_dict(item_data)
+            system.working.add(item)
+        for item_data in data.get("episodic", []):
+            item = MemoryItem.from_dict(item_data)
+            system.episodic.add(item)
+        for item_data in data.get("semantic", []):
+            item = MemoryItem.from_dict(item_data)
+            system.semantic.add(item)
+        return system
