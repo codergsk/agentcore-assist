@@ -89,6 +89,65 @@ class TestRecall:
         assert all(m.memory_type == MemoryType.SEMANTIC for m in results)
 
 
+class TestRecallTagFiltering:
+    def test_filter_by_single_tag(self):
+        sys = make_system()
+        sys.remember("S3 pricing info", MemoryType.SEMANTIC, tags=["aws", "s3"])
+        sys.remember("GCP pricing info", MemoryType.SEMANTIC, tags=["gcp"])
+        results = sys.recall("pricing", tags=["aws"])
+        assert len(results) == 1
+        assert "S3" in str(results[0].content)
+
+    def test_filter_by_multiple_tags_and_logic(self):
+        sys = make_system()
+        sys.remember("S3 pricing info", MemoryType.SEMANTIC, tags=["aws", "s3", "pricing"])
+        sys.remember("EC2 pricing info", MemoryType.SEMANTIC, tags=["aws", "ec2", "pricing"])
+        sys.remember("S3 permissions", MemoryType.SEMANTIC, tags=["aws", "s3", "iam"])
+        results = sys.recall("pricing", tags=["aws", "s3"])
+        assert len(results) == 2
+        contents = [str(m.content) for m in results]
+        assert "S3 pricing info" in contents
+        assert "S3 permissions" in contents
+
+    def test_empty_tags_no_filtering(self):
+        sys = make_system()
+        sys.remember("S3 pricing", MemoryType.SEMANTIC, tags=["aws"])
+        sys.remember("Lambda pricing", MemoryType.SEMANTIC, tags=["aws"])
+        results_no_tags = sys.recall("pricing", tags=[])
+        results_none_tags = sys.recall("pricing", tags=None)
+        results_default = sys.recall("pricing")
+        assert len(results_no_tags) == len(results_default)
+        assert len(results_none_tags) == len(results_default)
+
+    def test_tags_case_insensitive(self):
+        sys = make_system()
+        sys.remember("S3 pricing", MemoryType.SEMANTIC, tags=["AWS", "S3"])
+        results = sys.recall("pricing", tags=["aws", "s3"])
+        assert len(results) == 1
+
+    def test_tags_filter_across_tiers(self):
+        sys = make_system()
+        sys.remember("working note about aws", MemoryType.WORKING, tags=["aws", "s3"])
+        sys.remember("episodic aws event", MemoryType.EPISODIC, tags=["aws", "s3"])
+        sys.remember("semantic aws fact", MemoryType.SEMANTIC, tags=["aws", "s3"])
+        results = sys.recall("aws", tags=["aws", "s3"])
+        assert len(results) == 3
+
+    def test_tags_filter_no_match(self):
+        sys = make_system()
+        sys.remember("S3 pricing", MemoryType.SEMANTIC, tags=["aws", "s3"])
+        results = sys.recall("pricing", tags=["gcp"])
+        assert results == []
+
+    def test_tags_combined_with_memory_type(self):
+        sys = make_system()
+        sys.remember("S3 pricing fact", MemoryType.SEMANTIC, tags=["aws", "s3"])
+        sys.remember("S3 pricing event", MemoryType.EPISODIC, tags=["aws", "s3"])
+        results = sys.recall("pricing", memory_type=MemoryType.SEMANTIC, tags=["aws"])
+        assert len(results) == 1
+        assert results[0].memory_type == MemoryType.SEMANTIC
+
+
 class TestForgetCycle:
     def test_returns_dict_with_tiers(self):
         sys = make_system()
