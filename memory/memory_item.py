@@ -50,6 +50,36 @@ class MemoryItem:
         now = now or time.time()
         return now - self.created_at
 
+    def to_dict(self) -> dict:
+        """Serialize this memory item to a JSON-compatible dict."""
+        return {
+            "id": self.id,
+            "content": self.content,
+            "memory_type": self.memory_type.value,
+            "salience": self.salience,
+            "created_at": self.created_at,
+            "last_accessed_at": self.last_accessed_at,
+            "access_count": self.access_count,
+            "tags": list(self.tags),
+            "stability": self._stability,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> MemoryItem:
+        """Reconstruct a MemoryItem from a dict produced by to_dict()."""
+        item = cls(
+            content=data["content"],
+            memory_type=MemoryType(data["memory_type"]),
+            salience=data["salience"],
+        )
+        item.id = data["id"]
+        item.created_at = data["created_at"]
+        item.last_accessed_at = data["last_accessed_at"]
+        item.access_count = data["access_count"]
+        item.tags = list(data.get("tags", []))
+        item._stability = data["stability"]
+        return item
+
     def __repr__(self) -> str:
         snippet = str(self.content)[:60]
         return (
